@@ -25,22 +25,6 @@ then ask questions in the chat panel.
 The first request that touches the models will take a little longer while
 they download from Hugging Face (~200–400MB total) and load into memory.
 
-## Deploy on Render
-
-1. Push this folder to a GitHub repo.
-2. In Render: **New → Blueprint**, point it at the repo — `render.yaml` is
-   already set up (Python env, build/start commands, health check).
-   - Or manually: **New → Web Service**, build command
-     `pip install -r requirements.txt`, start command
-     `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-3. Use at least the **Starter** plan. The embedding + generation models need
-   roughly 600MB–1GB of RAM once loaded; Render's free 512MB tier will likely
-   OOM.
-4. Deploy — first boot downloads the models, so the initial health check may
-   take a couple of minutes.
-
-No environment variables or API keys are required.
-
 ## Notes & limitations
 
 - **Ephemeral storage**: documents live in memory for the life of the
