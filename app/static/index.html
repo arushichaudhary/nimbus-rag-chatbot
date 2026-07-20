@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nimbus — Talk to your documents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          display: ['Quicksand', 'sans-serif'],
+          body: ['Inter', 'sans-serif'],
+        },
+        colors: {
+          lavender: '#C9B6FF',
+          blush: '#FFC6D9',
+          mint: '#B6F0E0',
+          sky: '#AFE1FF',
+          plum: '#3D3450',
+          plumsoft: '#7A6E8C',
+        },
+        borderRadius: {
+          '4xl': '2rem',
+          '5xl': '2.5rem',
+        }
+      }
+    }
+  }
+</script>
+<style>
+  :root { color-scheme: light; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: #FDF6F8;
+    overflow-x: hidden;
+  }
+  .font-display { font-family: 'Quicksand', sans-serif; }
+
+  /* ---------- drifting bliss blobs (signature background) ---------- */
+  .blob-field {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(70px);
+    opacity: 0.55;
+    will-change: transform;
+  }
+  .blob-1 { width: 34rem; height: 34rem; top: -10rem; left: -8rem; background: #C9B6FF; animation: drift1 26s ease-in-out infinite; }
+  .blob-2 { width: 28rem; height: 28rem; top: 10rem; right: -10rem; background: #FFC6D9; animation: drift2 32s ease-in-out infinite; }
+  .blob-3 { width: 26rem; height: 26rem; bottom: -8rem; left: 8rem; background: #B6F0E0; animation: drift3 30s ease-in-out infinite; }
+  .blob-4 { width: 22rem; height: 22rem; bottom: 4rem; right: 12rem; background: #AFE1FF; animation: drift1 24s ease-in-out infinite reverse; }
+
+  @keyframes drift1 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(3rem, 2rem) scale(1.08); }
+  }
+  @keyframes drift2 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(-2.5rem, 3rem) scale(1.05); }
+  }
+  @keyframes drift3 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(2rem, -2.5rem) scale(1.1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blob { animation: none !important; }
+  }
+
+  /* ---------- glass surfaces ---------- */
+  .glass {
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+  }
+  .glass-soft {
+    background: rgba(255, 255, 255, 0.42);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(201, 182, 255, 0.5); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(201, 182, 255, 0.8); }
+
+  /* focus visibility */
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid #C9B6FF;
+    outline-offset: 2px;
+  }
+
+  .msg-in { animation: msgIn .35s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .typing-dot { animation: bounce 1.2s infinite ease-in-out; }
+  .typing-dot:nth-child(2) { animation-delay: .15s; }
+  .typing-dot:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+  .dropzone-active { border-color: #C9B6FF !important; background: rgba(201,182,255,0.12) !important; }
+</style>
+</head>
+<body class="font-body text-plum min-h-screen">
+
+<div class="blob-field" aria-hidden="true">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+  <div class="blob blob-4"></div>
+</div>
+
+<div class="relative z-10 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="px-5 sm:px-8 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-lavender to-blush flex items-center justify-center shadow-lg shadow-lavender/30">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 17.5C4 15 6 13 9 13c.5-3 3-5 6-5 3.3 0 6 2.5 6.4 5.7 1.6.6 2.6 2.1 2.6 3.8 0 2.2-1.8 4-4 4H7c-1.7 0-3-1.3-3-3z" fill="white" fill-opacity="0.95"/></svg>
+      </div>
+      <div>
+        <h1 class="font-display font-700 text-lg sm:text-xl leading-none">Nimbus</h1>
+        <p class="text-[11px] text-plumsoft tracking-wide">talk to your documents</p>
+      </div>
+    </div>
+    <button id="mobileDocsBtn" class="lg:hidden glass rounded-2xl px-4 py-2 text-sm font-medium shadow-sm hover:shadow-md transition-all active:scale-95">
+      Sources
+    </button>
+  </header>
+
+  <!-- Main layout -->
+  <main class="flex-1 px-4 sm:px-8 pb-6 grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-5 min-h-0">
+
+    <!-- Sidebar: knowledge base -->
+    <aside id="sidebar" class="hidden lg:flex flex-col glass rounded-4xl p-5 shadow-xl shadow-lavender/10 max-h-[calc(100vh-7rem)]">
+      <h2 class="font-display font-600 text-base mb-1">Knowledge base</h2>
+      <p class="text-xs text-plumsoft mb-4">Upload files or paste text — Nimbus will only answer from what's here.</p>
+
+      <label id="dropzone" for="fileInput" class="cursor-pointer border-2 border-dashed border-lavender/50 rounded-3xl px-4 py-6 flex flex-col items-center justify-center text-center gap-2 transition-all hover:border-lavender hover:bg-lavender/10">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7A6E8C" stroke-width="1.6"><path d="M12 16V4M12 4l-4 4M12 4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        <span class="text-sm font-medium text-plum">Drop a .pdf or .txt file</span>
+        <span class="text-xs text-plumsoft">or click to browse</span>
+        <input id="fileInput" type="file" accept=".pdf,.txt,.md" class="hidden" />
+      </label>
+
+      <button id="pasteBtn" class="mt-3 w-full text-sm font-medium rounded-2xl py-2.5 glass-soft hover:shadow-md transition-all active:scale-[0.98]">
+        + Paste text instead
+      </button>
+
+      <div class="mt-5 flex items-center justify-between">
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-plumsoft">Documents</h3>
+        <button id="clearBtn" class="text-xs text-plumsoft hover:text-plum underline decoration-dotted transition-colors">clear all</button>
+      </div>
+
+      <div id="docList" class="mt-2 space-y-2 overflow-y-auto pr-1 flex-1">
+        <p id="emptyDocs" class="text-xs text-plumsoft italic mt-2">No documents yet — your knowledge base is empty.</p>
+      </div>
+    </aside>
+
+    <!-- Chat panel -->
+    <section class="glass rounded-4xl shadow-xl shadow-lavender/10 flex flex-col min-h-0 max-h-[calc(100vh-7rem)]">
+      <div id="chatScroll" class="flex-1 overflow-y-auto px-4 sm:px-7 py-6 space-y-4">
+        <div id="welcome" class="h-full flex flex-col items-center justify-center text-center gap-3 py-10">
+          <div class="w-16 h-16 rounded-3xl bg-gradient-to-br from-lavender/70 to-sky/70 flex items-center justify-center shadow-inner">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8"><path d="M8 10h8M8 14h5M21 12c0 4.4-4 8-9 8-1.3 0-2.5-.2-3.6-.7L3 20l1.1-4A7.9 7.9 0 013 12c0-4.4 4-8 9-8s9 3.6 9 8z"/></svg>
+          </div>
+          <h2 class="font-display font-600 text-lg">Ask me about your documents</h2>
+          <p class="text-sm text-plumsoft max-w-xs">Add a file or paste some text on the left, then ask a question — I'll answer using only that content.</p>
+        </div>
+      </div>
+
+      <!-- typing indicator -->
+      <div id="typingRow" class="hidden px-7 pb-2">
+        <div class="inline-flex items-center gap-1.5 glass-soft rounded-2xl px-4 py-3">
+          <span class="w-1.5 h-1.5 rounded-full bg-plumsoft typing-dot"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-plumsoft typing-dot"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-plumsoft typing-dot"></span>
+        </div>
+      </div>
+
+      <form id="chatForm" class="p-4 sm:p-5 flex items-end gap-3">
+        <textarea id="chatInput" rows="1" placeholder="Ask a question about your documents…"
+          class="flex-1 resize-none glass-soft rounded-2xl px-4 py-3 text-sm placeholder:text-plumsoft/70 focus:outline-none focus:ring-2 focus:ring-lavender/60 transition-shadow"></textarea>
+        <button type="submit" id="sendBtn"
+          class="shrink-0 w-11 h-11 rounded-2xl bg-gradient-to-br from-lavender to-blush shadow-lg shadow-lavender/30 flex items-center justify-center transition-all hover:scale-105 hover:shadow-xl active:scale-95 disabled:opacity-40 disabled:hover:scale-100">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+        </button>
+      </form>
+    </section>
+  </main>
+</div>
+
+<!-- Paste text modal -->
+<div id="pasteModal" class="hidden fixed inset-0 z-50 items-center justify-center px-4">
+  <div id="modalOverlay" class="absolute inset-0 bg-plum/30 backdrop-blur-sm"></div>
+  <div class="relative glass rounded-4xl shadow-2xl w-full max-w-lg p-6">
+    <h3 class="font-display font-600 text-lg mb-1">Paste text</h3>
+    <p class="text-xs text-plumsoft mb-4">Give it a short title and drop in the content you want Nimbus to learn.</p>
+    <input id="pasteTitle" type="text" placeholder="Title (e.g. Meeting notes)" class="w-full glass-soft rounded-xl px-3.5 py-2.5 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-lavender/60" />
+    <textarea id="pasteText" rows="7" placeholder="Paste your text here…" class="w-full glass-soft rounded-xl px-3.5 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-lavender/60"></textarea>
+    <div class="flex justify-end gap-2 mt-4">
+      <button id="pasteCancel" class="px-4 py-2 rounded-xl text-sm font-medium text-plumsoft hover:bg-plum/5 transition-colors">Cancel</button>
+      <button id="pasteSubmit" class="px-5 py-2 rounded-xl text-sm font-medium text-white bg-gradient-to-br from-lavender to-blush shadow-md hover:shadow-lg transition-all active:scale-95">Add to knowledge base</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile sources drawer -->
+<div id="mobileDrawer" class="hidden fixed inset-0 z-50 lg:hidden">
+  <div id="drawerOverlay" class="absolute inset-0 bg-plum/30 backdrop-blur-sm"></div>
+  <div class="absolute right-0 top-0 h-full w-[85%] max-w-sm glass p-5 flex flex-col">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-display font-600 text-base">Knowledge base</h2>
+      <button id="closeDrawer" class="w-8 h-8 rounded-full glass-soft flex items-center justify-center">✕</button>
+    </div>
+    <div id="mobileSidebarSlot"></div>
+  </div>
+</div>
+
+<!-- toast -->
+<div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] glass rounded-2xl px-4 py-2.5 text-sm shadow-xl"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const api = (path, opts) => fetch(path, opts).then(async r => {
+  if (!r.ok) { const err = await r.json().catch(()=>({detail:'Something went wrong'})); throw new Error(err.detail || 'Request failed'); }
+  return r.json();
+});
+
+function toast(msg, isError=false) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  t.style.color = isError ? '#B23A5A' : '#3D3450';
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => t.classList.add('hidden'), 3200);
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ---------------- Documents ---------------- */
+async function refreshDocs() {
+  const docs = await api('/api/documents');
+  const list = $('docList');
+  const empty = $('emptyDocs');
+  list.querySelectorAll('.doc-item').forEach(el => el.remove());
+
+  if (docs.length === 0) {
+    empty.classList.remove('hidden');
+  } else {
+    empty.classList.add('hidden');
+    docs.forEach(d => {
+      const el = document.createElement('div');
+      el.className = 'doc-item glass-soft rounded-2xl px-3.5 py-2.5 flex items-start justify-between gap-2 group';
+      el.innerHTML = `
+        <div class="min-w-0">
+          <p class="text-sm font-medium truncate" title="${escapeHtml(d.title)}">${escapeHtml(d.title)}</p>
+          <p class="text-[11px] text-plumsoft">${d.chunks} chunk${d.chunks===1?'':'s'} · ${d.chars.toLocaleString()} chars</p>
+        </div>
+        <button data-id="${d.id}" class="del-doc shrink-0 text-plumsoft hover:text-[#B23A5A] transition-colors opacity-60 group-hover:opacity-100">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg>
+        </button>`;
+      list.appendChild(el);
+    });
+    list.querySelectorAll('.del-doc').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        await api(`/api/documents/${btn.dataset.id}`, { method: 'DELETE' });
+        toast('Document removed');
+        refreshDocs();
+      });
+    });
+  }
+
+  // mirror into mobile drawer
+  $('mobileSidebarSlot').innerHTML = '';
+  $('mobileSidebarSlot').appendChild(list.cloneNode(true));
+}
+
+async function uploadFile(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  toast('Reading ' + file.name + '…');
+  try {
+    const doc = await api('/api/upload', { method: 'POST', body: fd });
+    toast(`Added "${doc.title}" (${doc.chunks} chunks)`);
+    refreshDocs();
+  } catch (e) { toast(e.message, true); }
+}
+
+$('fileInput').addEventListener('change', (e) => {
+  if (e.target.files[0]) uploadFile(e.target.files[0]);
+  e.target.value = '';
+});
+
+const dz = $('dropzone');
+['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('dropzone-active'); }));
+['dragleave','drop'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('dropzone-active'); }));
+dz.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) uploadFile(f); });
+
+$('clearBtn').addEventListener('click', async () => {
+  if (!confirm('Remove all documents from the knowledge base?')) return;
+  await api('/api/documents', { method: 'DELETE' });
+  toast('Knowledge base cleared');
+  refreshDocs();
+});
+
+/* ---------------- Paste modal ---------------- */
+const pasteModal = $('pasteModal');
+function openPaste() { pasteModal.classList.remove('hidden'); pasteModal.classList.add('flex'); $('pasteTitle').focus(); }
+function closePaste() { pasteModal.classList.add('hidden'); pasteModal.classList.remove('flex'); $('pasteTitle').value=''; $('pasteText').value=''; }
+$('pasteBtn').addEventListener('click', openPaste);
+$('pasteCancel').addEventListener('click', closePaste);
+$('modalOverlay').addEventListener('click', closePaste);
+
+$('pasteSubmit').addEventListener('click', async () => {
+  const title = $('pasteTitle').value.trim();
+  const text = $('pasteText').value.trim();
+  if (!text) { toast('Paste some text first', true); return; }
+  try {
+    const doc = await api('/api/paste', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: title || 'Pasted note', text }),
+    });
+    toast(`Added "${doc.title}"`);
+    closePaste();
+    refreshDocs();
+  } catch (e) { toast(e.message, true); }
+});
+
+/* ---------------- Mobile drawer ---------------- */
+const drawer = $('mobileDrawer');
+$('mobileDocsBtn').addEventListener('click', () => { drawer.classList.remove('hidden'); refreshDocs(); });
+$('closeDrawer').addEventListener('click', () => drawer.classList.add('hidden'));
+$('drawerOverlay').addEventListener('click', () => drawer.classList.add('hidden'));
+
+/* ---------------- Chat ---------------- */
+const chatScroll = $('chatScroll');
+const chatForm = $('chatForm');
+const chatInput = $('chatInput');
+const sendBtn = $('sendBtn');
+const typingRow = $('typingRow');
+
+function addMessage(role, text, sources) {
+  $('welcome')?.remove();
+  const row = document.createElement('div');
+  row.className = 'msg-in flex ' + (role === 'user' ? 'justify-end' : 'justify-start');
+
+  const bubbleBase = 'max-w-[80%] sm:max-w-[70%] rounded-3xl px-4 py-3 text-sm leading-relaxed shadow-sm';
+  const bubbleClass = role === 'user'
+    ? bubbleBase + ' bg-gradient-to-br from-lavender to-blush text-white rounded-br-lg'
+    : bubbleBase + ' glass-soft text-plum rounded-bl-lg';
+
+  let sourcesHtml = '';
+  if (sources && sources.length) {
+    sourcesHtml = `<div class="mt-2 pt-2 border-t border-plum/10 flex flex-wrap gap-1.5">
+      ${sources.map(s => `<span class="text-[10px] px-2 py-0.5 rounded-full bg-white/60 text-plumsoft">${escapeHtml(s)}</span>`).join('')}
+    </div>`;
+  }
+
+  row.innerHTML = `<div class="${bubbleClass}">${escapeHtml(text).replace(/\n/g,'<br>')}${sourcesHtml}</div>`;
+  chatScroll.appendChild(row);
+  chatScroll.scrollTop = chatScroll.scrollHeight;
+}
+
+function autoGrow() {
+  chatInput.style.height = 'auto';
+  chatInput.style.height = Math.min(chatInput.scrollHeight, 140) + 'px';
+}
+chatInput.addEventListener('input', autoGrow);
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); chatForm.requestSubmit(); }
+});
+
+chatForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = chatInput.value.trim();
+  if (!msg) return;
+  addMessage('user', msg);
+  chatInput.value = '';
+  autoGrow();
+  sendBtn.disabled = true;
+  typingRow.classList.remove('hidden');
+  chatScroll.scrollTop = chatScroll.scrollHeight;
+
+  try {
+    const res = await api('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg }),
+    });
+    addMessage('assistant', res.answer, res.sources);
+  } catch (err) {
+    addMessage('assistant', "Something went wrong reaching the model: " + err.message);
+  } finally {
+    typingRow.classList.add('hidden');
+    sendBtn.disabled = false;
+  }
+});
+
+refreshDocs();
+</script>
+</body>
+</html>
